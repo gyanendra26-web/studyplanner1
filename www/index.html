@@ -1,0 +1,140 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Study Planner</title>
+<style>
+:root{--bg:#f4f5f9;--c:#fff;--t:#1c1f2b;--m:#6b7280;--b:#e5e7eb;--a:#4f46e5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#12141c;--c:#1b1e29;--t:#e8eaf2;--m:#9aa0b4;--b:#2b2f3d;--a:#818cf8}}
+:root[data-theme=dark]{--bg:#12141c;--c:#1b1e29;--t:#e8eaf2;--m:#9aa0b4;--b:#2b2f3d;--a:#818cf8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px system-ui,sans-serif;display:flex;min-height:100vh}
+nav{width:190px;background:var(--c);border-right:1px solid var(--b);padding:12px;position:sticky;top:0;height:100vh;overflow:auto}
+nav b{display:block;margin:4px 8px 12px;font-size:17px}nav a{display:block;padding:9px 12px;border-radius:8px;cursor:pointer;color:var(--m)}nav a.on{background:var(--a);color:#fff}
+main{flex:1;padding:18px;max-width:1000px;min-width:0}h2{margin:0 0 14px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:14px;margin-bottom:12px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.big{font-size:26px;font-weight:700}.m{color:var(--m);font-size:13px}
+button{background:var(--a);color:#fff;border:0;border-radius:8px;padding:8px 13px;cursor:pointer;font:inherit}button.s{background:transparent;color:var(--t);border:1px solid var(--b)}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--b);border-radius:8px;background:var(--bg);color:var(--t);font:inherit;margin:3px 0 8px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.row>button{flex:0}
+.bar{height:8px;background:var(--b);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--a)}
+.t{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--b)}.t:last-child{border:0}.dot{width:10px;height:10px;border-radius:50%;flex:none}.t>div{flex:1;min-width:0}
+.tag{font-size:11px;padding:2px 7px;border-radius:9px;background:var(--b)}.done{text-decoration:line-through;opacity:.55}
+.ov{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:9;padding:14px}.ov .card{max-width:440px;width:100%;max-height:90vh;overflow:auto;margin:0}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(120px,1fr));gap:8px;overflow-x:auto}.wk .card{padding:8px;font-size:12px}
+@media(max-width:700px){body{flex-direction:column-reverse}nav{width:100%;height:auto;position:fixed;bottom:0;left:0;z-index:5;display:flex;overflow-x:auto;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--b)}nav b{display:none}nav a{white-space:nowrap;padding:8px 10px}main{padding:12px 12px 80px}}
+</style></head><body>
+<nav id="nav"></nav><main id="main"></main><div id="ov"></div>
+<script>
+const SUBJ=[["DAA","CSIT.311 Design and Analysis of Algorithm","#6366f1"],["AI","CSIT.312 Artificial Intelligence","#ec4899"],["Compiler Design","CSIT.313 Compiler Design","#f59e0b"],["Simulation","CSIT.314 Simulation and Modelling","#10b981"],["Graphics","CSIT.315 Graphics and Visual Computing","#06b6d4"],["Web Tech I","CSIT.316 Web Technology I","#8b5cf6"]];
+const CATS=[...SUBJ.map(s=>s[0]),"Revision","Homework","Python","Assignments","Gym","Reading","Project","Other"];
+const SC=n=>SUBJ.some(s=>s[0]==n)||n=="Revision";function endTog(){const w=document.getElementById("f_endw"),s=document.getElementById("f_subj");if(w&&s)w.style.display=SC(s.value)?"":"none"}
+const COL=n=>(SUBJ.find(s=>s[0]==n)||[0,0,"#94a3b8"])[2];
+const VIEWS=["Dashboard","My Schedule","Calendar","Subjects","Revision","Settings"];
+const CYC=[["DAA","AI"],["Compiler Design","Simulation"],["Graphics","Web Tech I"],["DAA","Compiler Design"],["AI","Graphics"],["Simulation","Web Tech I"]];
+let S;try{S=JSON.parse(localStorage.getItem("sp1"))}catch(e){}
+const save=()=>{try{localStorage.setItem("sp1",JSON.stringify(S))}catch(e){}clearTimeout(window.snT);window.snT=setTimeout(()=>window.scheduleNative&&scheduleNative(),1500)};
+const uid=()=>Math.random().toString(36).slice(2,9);
+function np(){const d=new Date(),f=n=>d.toLocaleString("en-CA",{timeZone:S.set.tz,hour12:false,...n});let dt=f({year:"numeric",month:"2-digit",day:"2-digit"}),tm=f({hour:"2-digit",minute:"2-digit",second:"2-digit"});if(tm.startsWith("24"))tm="00"+tm.slice(2);return{d:dt,t:tm,m:+tm.slice(0,2)*60+ +tm.slice(3,5),s:+tm.slice(6,8)}}
+const dow=d=>new Date(d+"T00:00:00Z").getUTCDay();
+const addD=(d,n)=>{const x=new Date(d+"T00:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const mins=t=>+t.slice(0,2)*60+ +t.slice(3,5);const hm=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+const fmt=t=>{let h=+t.slice(0,2);return(h%12||12)+t.slice(2,5)+(h<12?" AM":" PM")};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+if(!S){const today=np;S={tasks:[],notes:[],hab:{},sess:[],fired:{},snooze:{},missed:[],prog:{},set:{tz:"Asia/Kathmandu",notif:true,sound:true,vol:.5,theme:"auto"},tl:{}};
+ const t0=new Date().toISOString().slice(0,10);
+ const first=d=>{while(dow(t0)!=d&&false);let x=t0;while(dow(x)!=d)x=addD(x,1);return x};
+ CYC.forEach((p,i)=>p.forEach((s,j)=>S.tasks.push({id:uid(),name:"Study "+s,subj:s,topic:"Next topic in syllabus",desc:"40 min learn · 30 min notes · 20 min revise/practice",date:first(i+1),start:j?"19:30":"18:00",end:j?"21:00":"19:30",pri:"High",rem:5,rep:"Weekly",done:{},steps:{},cycle:1})));
+ SUBJ.forEach((s,j)=>S.tasks.push({id:uid(),name:"Weekly revision – "+s[0],subj:s[0],topic:"Review notes · solve questions · weak topics",desc:"10 min review notes, 15 min questions, 5 min weak topics",date:first(0),start:hm(1080+j*30),end:hm(1110+j*30),pri:"Medium",rem:5,rep:"Weekly",done:{},steps:{},cycle:1}));
+ SUBJ.forEach(s=>S.prog[s[0]]={total:10,done:0,notes:0,rev:0,prac:0});save()}
+if(!S.set.v2){S.tasks.forEach(t=>{if(!t.cycle)return;if(t.name.startsWith("Weekly")){const i=SUBJ.findIndex(s=>t.name.endsWith(s[0]));t.start=hm(960+i*30);t.end=hm(990+i*30)}else{const b=t.start=="19:30";t.start=b?"17:30":"16:00";t.end=b?"19:00":"17:30"}t.rem=0});S.set.v2=1;save()}
+const occ=d=>S.tasks.filter(t=>t.date==d||(d>t.date&&(t.rep=="Daily"||(t.rep=="Weekly"&&dow(d)==dow(t.date)))||(t.rep=="Custom"&&d>=t.date&&(t.days||[]).includes(dow(d))))).sort((a,b)=>a.start.localeCompare(b.start));
+const st=(t,d)=>t.done[d]||"Pending";
+const dur=t=>mins(t.end)-mins(t.start);
+let view="Dashboard",calOff=0;
+function setTheme(){const r=document.documentElement;S.set.theme=="auto"?r.removeAttribute("data-theme"):r.dataset.theme=S.set.theme}
+// ---- reminders
+let ac;function beep(){if(!S.set.sound)return;try{ac=ac||new AudioContext();[660,880,660].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=S.set.vol*.4;o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+i*.25);o.stop(ac.currentTime+i*.25+.18)})}catch(e){}}
+const body0=t=>isHW(t)?`It's time for ${t.name}. Topic: ${t.topic||""}. Your homework session starts now.`:`It's time for ${t.name}. Today's topic is ${t.topic||""}. Your scheduled study session starts now. Stay focused and complete your target.`;
+const isHW=t=>/\b(hw|homework|assignment)/i.test(t.name+" "+t.subj);const heading=t=>isHW(t)?"It's time for HW!":"It's time to study!";
+function speak(x){if(S.set.voice===false||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(x);u.volume=Math.max(.3,S.set.vol);speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function fire(t,d){const k=t.id+"|"+d;S.fired[k]=1;delete S.snooze[k];save();beep();setTimeout(()=>speak(heading(t)+" "+body0(t)),900);
+ const body=isHW(t)?`It's time for HW: ${t.name}. Topic: ${t.topic||"—"}. Your homework session starts now. Finish it and tick it off.`:`It's time for ${t.name}. Today's topic: ${t.topic||"—"}. Your scheduled session starts now. Stay focused and complete your target.`;
+ if(S.set.notif&&"Notification"in window&&Notification.permission=="granted")try{new Notification(heading(t),{body,tag:k})}catch(e){}
+ popup(t,d,body)}
+function popup(t,d,body){ov(`<h2>⏰ ${heading(t)}</h2><p><b>It's time for ${esc(t.name)}.</b></p><p>Today's topic: <b>${esc(t.topic||"—")}</b></p><p class="m">${isHW(t)?"Your homework session starts now. Finish it and tick it off.":"Your scheduled study session starts now. Stay focused and complete your target."}</p><div class="row"><button onclick="closeOv();timerFor('${t.id}')">Start Studying</button><button class="s" onclick="S.snooze['${t.id}|${d}']=Date.now()+300000;save();closeOv()">Snooze (5 min)</button><button class="s" onclick="setSt('${t.id}','${d}','Completed');closeOv()">Mark as Done</button><button class="s" onclick="closeOv()">Dismiss</button></div>`)}
+function daily(n){if(S.set.daily===false)return;const dt=S.set.dtime||"16:00",k="daily|"+n.d;if(S.fired[k]||n.m<mins(dt)||n.m>=mins(dt)+180)return;S.fired[k]=1;save();
+ const o=occ(n.d).filter(t=>(SUBJ.some(s=>s[0]==t.subj)||t.subj=="Revision")&&st(t,n.d)!="Completed"&&mins(t.end)>n.m);if(!o.length||o.some(t=>mins(t.start)-(+t.rem||0)==mins(dt)))return;
+ beep();const sum=o.map(t=>`${t.name}, ${fmt(t.start)} to ${fmt(t.end)}`).join(", then ");const msg="Today's study: "+sum+".";
+ if(S.set.notif&&"Notification"in window&&Notification.permission=="granted")try{new Notification("It's time to study!",{body:msg,tag:k})}catch(e){}
+ setTimeout(()=>speak("It's time to study! "+msg),900);
+ ov(`<h2>⏰ It's time to study!</h2><p class="m">Your study sessions for today (start – end):</p>${o.map(t=>`<div class="t"><span class="dot" style="background:${COL(t.subj)}"></span><div><b>${esc(t.name)}</b><div class="m">${fmt(t.start)}–${fmt(t.end)} · ${esc(t.topic)}</div></div></div>`).join("")}<div class="row"><button onclick="closeOv();go('My Schedule')">Open Schedule</button><button class="s" onclick="closeOv()">Dismiss</button></div>`)}
+function tick(){const n=np();daily(n);
+ occ(n.d).forEach(t=>{const k=t.id+"|"+n.d;if(st(t,n.d)=="Completed"||S.fired[k])return;const fm=mins(t.start)-(+t.rem||0),sn=S.snooze[k];
+  if(sn){if(Date.now()>=sn)fire(t,n.d);return}
+  if(n.m>=fm&&n.m<=mins(t.end))fire(t,n.d);
+  else if(n.m>mins(t.end)){S.fired[k]=1;S.missed.push({id:t.id,name:t.name,topic:t.topic,d:n.d,start:t.start});save()}});
+ const c=document.getElementById("clk");if(c)c.textContent=n.t;const cd=document.getElementById("cd");if(cd)cd.textContent=cdText();
+ }
+function nextTask(){const n=np();for(let i=0;i<8;i++){const d=addD(n.d,i);const t=occ(d).find(t=>st(t,d)!="Completed"&&(i>0||mins(t.start)+ +0>n.m));if(t)return{t,d}}}
+function cdText(){const x=nextTask();if(!x)return"—";const n=np(),a=new Date(n.d+"T00:00:00Z").getTime()/864e5;const diff=((new Date(x.d)-new Date(n.d))/864e5)*1440+mins(x.t.start)-n.m,s=diff*60-n.s;const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return(h>=24?Math.floor(h/24)+"d ":"")+String(h%24).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+function setSt(id,d,v){const t=S.tasks.find(t=>t.id==id);if(t){t.done[d]=v;save();render()}}
+// ---- ui helpers
+function ov(h){document.getElementById("ov").innerHTML=`<div class="ov"><div class="card">${h}</div></div>`}
+function closeOv(){try{speechSynthesis.cancel()}catch(e){}document.getElementById("ov").innerHTML=""}
+const bar=p=>`<div class="bar"><i style="width:${Math.min(100,Math.round(p))}%"></i></div>`;
+function taskRow(t,d){const s=st(t,d);return`<div class="t"><span class="dot" style="background:${COL(t.subj)}"></span><div><b class="${s=="Completed"?"done":""}">${esc(t.name)}</b><div class="m">${SC(t.subj)?fmt(t.start)+"–"+fmt(t.end):fmt(t.start)} · ${esc(t.topic)} · <span class="tag">${t.pri}</span> <span class="tag">${s}</span>${t.rep!="Once"?` <span class="tag">${t.rep}</span>`:""}</div></div><button class="s" onclick="setSt('${t.id}','${d}','${s=="Completed"?"Pending":"Completed"}')">${s=="Completed"?"Undo":"✓"}</button><button class="s" onclick="setSt('${t.id}','${d}','In Progress')">▶</button><button class="s" onclick="taskForm('${t.id}')">✎</button></div>`}
+function taskForm(id,date){setTimeout(endTog,0);const t=S.tasks.find(x=>x.id==id)||{name:"",subj:"Other",topic:"",desc:"",date:date||np().d,start:"18:00",end:"19:00",pri:"Medium",rem:5,rep:"Once"};
+ const o=(a,v)=>a.map(x=>`<option ${x==v?"selected":""}>${x}</option>`).join("");
+ ov(`<h2>${id?"Edit":"New"} task</h2><label>Task name<input id="f_name" value="${esc(t.name)}"></label><div class="row"><label>Subject / category<select id="f_subj" onchange="endTog()">${o(CATS,t.subj)}</select></label><label>Topic<input id="f_topic" value="${esc(t.topic)}"></label></div><label>Description<textarea id="f_desc" rows="2">${esc(t.desc)}</textarea></label><div class="row"><label>Date<input type="date" id="f_date" value="${t.date}"></label><label>Start<input type="time" id="f_start" value="${t.start}"></label><label id="f_endw">End<input type="time" id="f_end" value="${t.end}"></label></div><div class="row"><label>Priority<select id="f_pri">${o(["Low","Medium","High"],t.pri)}</select></label><label>Remind (min before)<input type="number" min="0" max="1440" id="f_rem" value="${t.rem}"></label><label>Repeat<select id="f_rep">${o(["Once","Daily","Weekly","Custom"],t.rep)}</select></label></div><label>Custom days (if Custom)<input id="f_days" placeholder="e.g. 1,3,5 (0=Sun)" value="${(t.days||[]).join(",")}"></label><p id="f_err" class="m" style="color:#dc2626"></p><div class="row"><button onclick="saveTask('${id||""}')">Save</button>${id?`<button class="s" onclick="if(confirm('Delete this task?')){S.tasks=S.tasks.filter(x=>x.id!='${id}');save();closeOv();render()}">Delete</button>`:""}<button class="s" onclick="closeOv()">Cancel</button></div>`)}
+function saveTask(id){const v=k=>document.getElementById("f_"+k).value.trim();const e=m=>document.getElementById("f_err").textContent=m;
+ if(!v("name"))return e("Task name is required.");if(!v("date")||!v("start")||(SC(v("subj"))&&!v("end")))return e("Date, start and end are required.");if(SC(v("subj"))&&mins(v("end"))<=mins(v("start")))return e("End time must be after start time.");const r=+v("rem");if(isNaN(r)||r<0)return e("Reminder must be 0 or more minutes.");
+ const days=v("days").split(",").map(Number).filter(x=>x>=0&&x<=6&&v("days"));
+ const o={name:v("name"),subj:v("subj"),topic:v("topic"),desc:v("desc"),date:v("date"),start:v("start"),end:SC(v("subj"))?v("end"):hm(Math.min(1439,mins(v("start"))+60)),pri:v("pri"),rem:r,rep:v("rep"),days};
+ if(o.rep=="Custom"&&!days.length)return e("Enter at least one weekday number (0–6).");
+ if(id){const t=S.tasks.find(x=>x.id==id);Object.keys(S.fired).filter(k=>k.startsWith(id+"|")).forEach(k=>delete S.fired[k]);Object.assign(t,o)}else S.tasks.push({id:uid(),...o,done:{}});save();closeOv();render()}
+function timerFor(id){setSt(id,np().d,"In Progress");go("My Schedule")}
+function go(v){view=v;render();scrollTo(0,0)}
+// ---- stats
+// ---- views
+const V={
+Dashboard(){const n=np(),o=occ(n.d),dn=o.filter(t=>st(t,n.d)=="Completed"),nx=nextTask(),hrs=o.filter(t=>SC(t.subj)).reduce((a,t)=>a+dur(t),0)/60;
+ const notifOff=!("Notification"in window)||Notification.permission!="granted";
+ return`<h2>Dashboard</h2>${notifOff?`<div class="card" style="border-color:#f59e0b"><b>Browser notifications are ${"Notification"in window?Notification.permission=="denied"?"blocked":"not enabled":"unsupported"}.</b> <span class="m">${Notification.permission=="denied"?"Allow them in your browser's site settings.":"Enable them so reminders can reach you."}</span> <button onclick="askPerm()">Enable reminders</button></div>`:""}
+ ${S.missed.length?`<div class="card" style="border-color:#dc2626"><b>Missed reminders (${S.missed.length})</b>${S.missed.slice(-5).map(m=>`<div class="m">${m.d} ${fmt(m.start)} – ${esc(m.name)}</div>`).join("")}<button class="s" onclick="S.missed=[];save();render()">Clear</button></div>`:""}
+ <div class="card" style="background:var(--a);color:#fff"><div style="opacity:.8;font-weight:600">NEXT TASK</div>${nx?`<div class="big">${esc(nx.t.name)}</div><div>${esc(nx.t.subj)} · ${esc(nx.t.topic)}</div><div>${nx.d==n.d?"Today":nx.d} at ${fmt(nx.t.start)} · starts in <b id="cd">${cdText()}</b></div><br><button style="background:#fff;color:#111" onclick="timerFor('${nx.t.id}')">Start Studying</button>`:"<div>No upcoming tasks. Add one in My Schedule.</div>"}</div>
+ <div class="g"><div class="card"><div class="m">${new Date(n.d+"T00:00:00Z").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})}</div><div class="big" id="clk">${n.t}</div></div><div class="card"><div class="m">Study hours today</div><div class="big">${hrs.toFixed(1)}h</div></div><div class="card"><div class="m">Completed / Pending</div><div class="big">${dn.length} / ${o.length-dn.length}</div></div><div class="card"><div class="m">Today's productivity</div><div class="big">${o.length?Math.round(dn.length/o.length*100):0}%</div></div><div class="card"><div class="m">Next reminder</div><div class="big" style="font-size:18px">${nx?fmt(hm(mins(nx.t.start)-(+nx.t.rem||0))):"—"}</div></div></div>
+ <div class="card"><b>Today's schedule</b>${o.map(t=>taskRow(t,n.d)).join("")||'<p class="m">Nothing scheduled today.</p>'}</div>
+`},
+"My Schedule"(){const n=np().d;return`<h2>My Schedule</h2><div class="row" style="margin-bottom:12px"><button onclick="taskForm()">+ New task</button></div><div class="card"><b>Today</b>${occ(n).map(t=>taskRow(t,n)).join("")||'<p class="m">No tasks today.</p>'}</div><div class="card"><b>All tasks (${S.tasks.length})</b>${[...S.tasks].sort((a,b)=>a.date.localeCompare(b.date)).map(t=>`<div class="t"><span class="dot" style="background:${COL(t.subj)}"></span><div><b>${esc(t.name)}</b><div class="m">${t.date} ${SC(t.subj)?fmt(t.start)+"–"+fmt(t.end):fmt(t.start)} · ${t.rep} · remind ${t.rem} min before</div></div><button class="s" onclick="taskForm('${t.id}')">Edit</button></div>`).join("")}</div>`},
+Calendar(){const n=np().d,s=addD(n,calOff*7-dow(n)),days=[...Array(7)].map((_,i)=>addD(s,i));
+ return`<h2>Calendar – week of ${s}</h2><div class="row" style="margin-bottom:12px"><button class="s" onclick="calOff--;render()">◀</button><button class="s" onclick="calOff=0;render()">This week</button><button class="s" onclick="calOff++;render()">▶</button></div><div class="wk">${days.map(d=>`<div class="card" style="${d==n?"border-color:var(--a)":""}"><b>${new Date(d+"T00:00:00Z").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",timeZone:"UTC"})}</b>${occ(d).map(t=>{const x=st(t,d),late=x!="Completed"&&(d<n);return`<div style="border-left:4px solid ${COL(t.subj)};padding:3px 6px;margin:5px 0;background:var(--bg);border-radius:4px;cursor:pointer" onclick="taskForm('${t.id}')">${fmt(t.start)}<br>${esc(t.subj)} ${x=="Completed"?"✅":late?"❌":""}</div>`}).join("")}<button class="s" style="width:100%;margin-top:6px;padding:4px" onclick="taskForm('','${d}')">+</button></div>`).join("")}</div>`},
+Subjects(){return`<h2>Subjects</h2>${SUBJ.map(s=>{const p=S.prog[s[0]],f=(k,l)=>`<div><div class="m">${l}: ${p[k]}%</div><input type="range" min="0" max="100" value="${p[k]}" onchange="S.prog['${s[0]}'].${k}=+this.value;save();render()"></div>`;
+ return`<div class="card"><b style="color:${s[2]}">${s[1]}</b><div class="row"><label>Total chapters<input type="number" min="1" value="${p.total}" onchange="S.prog['${s[0]}'].total=Math.max(1,+this.value);save();render()"></label><label>Completed<input type="number" min="0" max="${p.total}" value="${p.done}" onchange="S.prog['${s[0]}'].done=Math.min(S.prog['${s[0]}'].total,Math.max(0,+this.value));save();render()"></label></div>${bar(p.done/p.total*100)}<div class="m">Pending chapters: ${p.total-p.done}</div><div class="row" style="align-items:start">${f("notes","Notes")}${f("rev","Revision")}${f("prac","Practice")}</div></div>`}).join("")}`},
+Revision(){const n=np().d,sun=dow(n)==0,ds=addD(n,(7-dow(n))%7);return`<h2>Sunday Revision</h2><div class="card m">${sun?"Today is revision day.":"Next revision day: "+ds}. Each subject gets 30 minutes: 10 min review notes · 15 min solve questions · 5 min identify weak topics.</div><div class="card">${occ(ds).filter(t=>t.cycle&&t.name.startsWith("Weekly")).map(t=>taskRow(t,ds)).join("")}</div><div class="card"><b>Weekly self-test log</b><p class="m">Weak topics this week (saved automatically)</p><textarea rows="4" oninput="S.weak=this.value;save()">${esc(S.weak||"")}</textarea></div>`},
+Settings(){const p="Notification"in window?Notification.permission:"unsupported";return`<h2>Settings</h2><div class="card"><b>Reminders</b><p class="m">Browser permission: <b>${p}</b></p><label class="row"><span>Enable reminders</span><input type="checkbox" style="width:auto" ${S.set.notif?"checked":""} onchange="S.set.notif=this.checked;save();if(this.checked)askPerm()"></label><label class="row"><span>Sound</span><input type="checkbox" style="width:auto" ${S.set.sound?"checked":""} onchange="S.set.sound=this.checked;save()"></label><label class="row"><span>Daily reminder (auto-lists today's tasks)</span><input type="checkbox" style="width:auto" ${S.set.daily!==false?"checked":""} onchange="S.set.daily=this.checked;save()"></label><label>Daily reminder time<input type="time" value="${S.set.dtime||"16:00"}" onchange="if(this.value){S.set.dtime=this.value;delete S.fired['daily|'+np().d];save()}"></label><label class="row"><span>Voice for all notifications</span><input type="checkbox" style="width:auto" ${S.set.voice!==false?"checked":""} onchange="S.set.voice=this.checked;save()"></label><label>Volume<input type="range" min="0" max="1" step=".05" value="${S.set.vol}" onchange="S.set.vol=+this.value;save();beep()"></label><button class="s" onclick="beep();test()">Test notification</button><p class="m">In the Android app, every task and daily reminder is scheduled on the phone itself, so it rings offline and with the app closed. In a web browser, reminders work only while the page is open.</p></div><div class="card"><label>Theme<select onchange="S.set.theme=this.value;save();setTheme()">${["auto","light","dark"].map(x=>`<option ${S.set.theme==x?"selected":""}>${x}</option>`).join("")}</select></label><label>Time zone<input value="${esc(S.set.tz)}" onchange="try{new Intl.DateTimeFormat('en',{timeZone:this.value});S.set.tz=this.value;save();render()}catch(e){alert('Invalid time zone');this.value=S.set.tz}"></label></div><div class="card"><button class="s" onclick="if(confirm('Erase all data?')){localStorage.removeItem('sp1');location.reload()}">Reset all data</button></div>`}};
+function askPerm(q){if(!("Notification"in window))return alert("This browser does not support notifications.");if(Notification.permission=="default")Notification.requestPermission().then(()=>render());else if(Notification.permission=="denied"&&!q)alert("Notifications are blocked. Allow them in your browser's site settings.")}
+function test(){const t={id:"test",name:"Design and Analysis of Algorithm",topic:"Asymptotic Notations"};if(Notification.permission=="granted")new Notification("It's time to study!",{body:"It's time for "+t.name+". Today's topic: "+t.topic});setTimeout(()=>speak("It's time to study! It's time for "+t.name+". Today's topic is "+t.topic+"."),900);popup(t,np().d)}
+function render(){document.getElementById("nav").innerHTML="<b>📚 Study Planner</b>"+VIEWS.map(v=>`<a class="${v==view?"on":""}" onclick="go('${v}')">${v}</a>`).join("");if(!document.activeElement||document.activeElement.tagName!="INPUT"||view!="Notes")document.getElementById("main").innerHTML=V[view]();else document.getElementById("main").innerHTML=V[view]()}
+// ---- Android native bridge (Capacitor Local Notifications) ----
+const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const LN=NATIVE?Capacitor.Plugins.LocalNotifications:null;
+if(NATIVE){window.Notification=function(){};Notification.permission="granted";Notification.requestPermission=()=>Promise.resolve("granted")}
+function zonedTime(d,m){const [y,mo,da]=d.split("-").map(Number),g=Date.UTC(y,mo-1,da,0,m);const f=new Intl.DateTimeFormat("en-US",{timeZone:S.set.tz,hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric"});const p=Object.fromEntries(f.formatToParts(new Date(g)).map(x=>[x.type,x.value]));return g-(Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)-g)}
+async function scheduleNative(){if(!LN)return;try{
+ const pend=await LN.getPending(),old=pend.notifications.filter(x=>x.id<900000);if(old.length)await LN.cancel({notifications:old.map(x=>({id:x.id}))});
+ const out=[],now=Date.now(),n=np();let id=1;
+ for(let i=0;i<30&&out.length<430;i++){const d=addD(n.d,i),o=occ(d).filter(t=>st(t,d)!="Completed");
+  o.forEach(t=>{const at=zonedTime(d,mins(t.start)-(+t.rem||0));if(at<=now)return;const hw=isHW(t),study=SC(t.subj);
+   out.push({id:id++,title:hw?"It's time for HW!":study?"It's time to study!":"Reminder: "+t.name,body:(hw||study)?body0(t):t.name+(t.topic?" – "+t.topic:"")+". It's time to start.",schedule:{at:new Date(at),allowWhileIdle:true},channelId:"study",actionTypeId:"REM",extra:{tid:t.id,d}})});
+  const sd=o.filter(t=>SC(t.subj)),dt=S.set.dtime||"16:00";
+  if(S.set.daily!==false&&sd.length&&!sd.some(t=>mins(t.start)-(+t.rem||0)==mins(dt))){const at=zonedTime(d,mins(dt));if(at>now)out.push({id:id++,title:"It's time to study!",body:"Today's study: "+sd.map(t=>`${t.name}, ${fmt(t.start)} to ${fmt(t.end)}`).join(", then ")+".",schedule:{at:new Date(at),allowWhileIdle:true},channelId:"study",actionTypeId:"REM",extra:{}})}}
+ if(out.length)await LN.schedule({notifications:out})}catch(e){console.log("schedule error",e)}}
+async function initNative(){if(!LN)return;try{
+ await LN.requestPermissions();try{await LN.requestExactNotificationSetting?.()}catch(e){}
+ await LN.createChannel({id:"study",name:"Study reminders",description:"Task and study reminders",importance:5,visibility:1,vibration:true});
+ await LN.registerActionTypes({types:[{id:"REM",actions:[{id:"snooze",title:"Snooze 5 min"},{id:"done",title:"Mark as Done"}]}]});
+ LN.addListener("localNotificationActionPerformed",a=>{const x=a.notification.extra||{};
+  if(a.actionId=="done"&&x.tid)setSt(x.tid,x.d,"Completed");
+  else if(a.actionId=="snooze")LN.schedule({notifications:[{id:900000+Date.now()%100000,title:a.notification.title,body:a.notification.body,schedule:{at:new Date(Date.now()+300000),allowWhileIdle:true},channelId:"study",actionTypeId:"REM",extra:x}]});
+  else go("My Schedule")});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)scheduleNative()});
+ scheduleNative()}catch(e){console.log("native init error",e)}}
+initNative();
+setTheme();render();tick();setInterval(tick,1000);
+</script></body></html>
